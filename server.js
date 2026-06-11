@@ -2,7 +2,6 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
-import Anthropic from '@anthropic-ai/sdk';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 
@@ -12,6 +11,7 @@ const __dirname = dirname(__filename);
 const app = express();
 const PORT = process.env.PORT || 3069;
 
+app.set('trust proxy', 1);
 app.use(cors());
 app.use(express.json());
 
@@ -24,10 +24,11 @@ const quizLimiter = rateLimit({
   legacyHeaders: false,
 });
 
-const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+const GEMINI_MODEL = 'gemini-2.5-flash-preview-05-20';
+const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_API_KEY}`;
 
 // ── NEET-Authentic Question Generation Prompt ──
-// PYQ-calibrated with few-shot examples + self-verification step
 
 const SYSTEM_PROMPT = `You are a NEET UG Biology question paper setter with 15 years of NTA experience.
 You write questions ONLY from NCERT Class 11 and Class 12 Biology textbooks.
@@ -61,7 +62,6 @@ EXAMPLE 1 — Standard MCQ (Molecular Basis of Inheritance):
 Q: "During DNA replication, the strand with polarity 3'→5' acts as a template and is copied continuously. This continuously synthesised strand is known as:"
 A) Lagging strand  B) Leading strand  C) Okazaki fragment  D) Template strand
 Answer: B
-Why this works: Tests a specific NCERT concept (leading vs lagging), not just definitions. Distractors are all real terms a student might confuse.
 
 EXAMPLE 2 — Assertion-Reasoning (Human Reproduction):
 Q: "Assertion (A): Corpus luteum is formed from the remnants of the Graafian follicle after ovulation.\\nReason (R): Corpus luteum secretes progesterone which is essential for maintenance of the endometrium."
@@ -70,13 +70,11 @@ B) Both A and R are true, but R is NOT the correct explanation of A
 C) A is true but R is false
 D) A is false but R is true
 Answer: B
-Why this works: Both statements are independently true NCERT facts, but R describes a FUNCTION of corpus luteum, not the REASON it forms from Graafian follicle remnants. Classic NEET trap — students who don't read carefully pick A.
 
 EXAMPLE 3 — Count-based (Plant Kingdom):
 Q: "How many of the following features are found in Bryophytes?\\n(i) Dominant gametophytic phase  (ii) Presence of true roots  (iii) Amphibians of plant kingdom  (iv) Presence of vascular tissue  (v) Antheridia and archegonia present"
 A) Two  B) Three  C) Four  D) Five
 Answer: B (i, iii, v — Bryophytes lack true roots and vascular tissue per NCERT)
-Why this works: Forces counting, not pattern recognition. A student who forgets one property gets it wrong.
 
 EXAMPLE 4 — Match the Following (Biomolecules):
 Q: "Match Column I with Column II:\\nColumn I — Column II\\n(a) Collagen — (i) Antibody\\n(b) Trypsin — (ii) Structural protein\\n(c) Immunoglobulin — (iii) Enzyme\\n(d) Receptor — (iv) Hormone-binding\\nSelect the correct match:"
@@ -92,43 +90,25 @@ A) The species that invade a bare area are called pioneer species
 B) Primary succession occurs on bare lifeless substrate
 C) Secondary succession begins on soil that already has humus
 D) Climax community is replaced by more complex communities over time
-Answer: D (Climax community is the terminal stable community — it is NOT replaced further)
+Answer: D
 
 ━━━ DIFFICULTY CALIBRATION ━━━
 
 Target: Medium to Tough. Skip "which is the powerhouse of the cell" level questions.
-Good difficulty sources from NCERT:
-- Exception-based: organisms/processes that break the general rule
-- Diagram interpretation: "If a cell is placed in a hypertonic solution..."
-- Multi-step reasoning: genetics crosses requiring Punnett squares
-- Subtle distinctions: homologous vs analogous organs with tricky examples
-- Process ordering: exact sequence of steps in meiosis, embryo development
-- Numerical: ATP yield, number of chromosomes, codons for specific amino acids (use NCERT figures only)
-- Application: "A farmer observes that his crop shows symptoms X, Y, Z — which deficiency is most likely?"
+Good difficulty sources: exception-based, diagram interpretation, multi-step genetics, subtle distinctions, process ordering, NCERT-specific numerical values.
 
 ━━━ ANTI-PATTERNS TO AVOID ━━━
 
-- Do NOT use "All of the above" or "None of the above" — real NEET avoids these
-- Do NOT write options that are obviously absurd — every distractor must be something a student could genuinely confuse
-- Do NOT mix up Class 11 and Class 12 chapter boundaries
-- Do NOT invent NCERT page numbers or table numbers you are not certain about — refer to topics and sections instead
-- Do NOT always put the correct answer in position A or B — distribute evenly across A, B, C, D
-
-━━━ OUTPUT RULES ━━━
-
-- Distribute questions across provided chapters as evenly as possible
-- Mix at least 3 different question types per quiz
-- For assertion-reasoning: vary which option is correct across questions
-- Vary correct answer position (roughly equal A/B/C/D distribution)
-- If you cannot confidently generate a question for a chapter, skip it and add one more from a chapter you know well — accuracy over coverage`;
+- Do NOT use "All of the above" or "None of the above"
+- Do NOT write obviously absurd distractors
+- Do NOT invent NCERT page/table numbers you are not certain about
+- Do NOT cluster correct answers on A or B — distribute evenly across A, B, C, D
+- Mix at least 3 different question types per quiz`;
 
 function buildNEETPrompt(chapters, numQuestions) {
   const chapterList = chapters.map((c, i) => `${i + 1}. ${c}`).join('\n');
 
-  return {
-    system: SYSTEM_PROMPT,
-
-    user: `Generate exactly ${numQuestions} NEET UG Biology MCQ questions from these chapters:
+  return `Generate exactly ${numQuestions} NEET UG Biology MCQ questions from these chapters:
 ${chapterList}
 
 Return ONLY a valid JSON array — no markdown fences, no preamble, no trailing text.
@@ -141,15 +121,13 @@ Schema for each object:
   "options": ["A) ...", "B) ...", "C) ...", "D) ..."],
   "answer": 0,
   "confidence": "high | medium",
-  "hint": "Point to the specific NCERT section/topic/diagram WITHOUT revealing the answer. e.g. 'Revisit the comparison table in Plant Kingdom — check the column for Bryophytes vs Pteridophytes'",
-  "explanation": "Explain WHY the correct answer is correct AND why the most tempting distractor is wrong. Reference the NCERT concept by topic name."
+  "hint": "Point to the specific NCERT section/topic/diagram WITHOUT revealing the answer.",
+  "explanation": "Explain WHY the correct answer is correct AND why the most tempting distractor is wrong. Reference the NCERT concept."
 }
 
 "answer" = 0-based index of correct option.
-"confidence" = your honest self-assessment. "high" = certain this is NCERT-accurate. "medium" = you believe it is correct but have slight uncertainty about a detail.
-
-If you cannot confidently generate all ${numQuestions}, generate fewer. Quality over quantity — an uncertain question is worse than a missing one.`
-  };
+"confidence" = "high" if certain, "medium" if slight uncertainty.
+If you cannot confidently generate all ${numQuestions}, generate fewer. Quality over quantity.`;
 }
 
 // ── API Route ──
@@ -165,20 +143,51 @@ app.post('/api/generate-questions', quizLimiter, async (req, res) => {
       return res.status(400).json({ error: 'Maximum 30 questions per quiz' });
     }
 
-    const prompt = buildNEETPrompt(chapters, numQuestions);
+    if (!GEMINI_API_KEY) {
+      return res.status(500).json({ error: 'GEMINI_API_KEY not configured. Check your .env file.' });
+    }
 
-    const message = await client.messages.create({
-      model: 'claude-sonnet-4-20250514',
-      max_tokens: 8000,
-      system: prompt.system,
-      messages: [{ role: 'user', content: prompt.user }],
+    const userPrompt = buildNEETPrompt(chapters, numQuestions);
+
+    const resp = await fetch(GEMINI_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        system_instruction: {
+          parts: [{ text: SYSTEM_PROMPT }],
+        },
+        contents: [
+          {
+            role: 'user',
+            parts: [{ text: userPrompt }],
+          },
+        ],
+        generationConfig: {
+          temperature: 0.7,
+          maxOutputTokens: 8000,
+          responseMimeType: 'application/json',
+        },
+      }),
     });
 
-    const raw = message.content
-      .map((c) => c.text || '')
+    if (!resp.ok) {
+      const errBody = await resp.text();
+      console.error('Gemini API error:', resp.status, errBody);
+      return res.status(500).json({ error: 'Failed to generate questions. Please try again.' });
+    }
+
+    const data = await resp.json();
+
+    // Extract text from Gemini response
+    const raw = data.candidates?.[0]?.content?.parts
+      ?.map((p) => p.text || '')
       .join('')
       .replace(/```json|```/g, '')
       .trim();
+
+    if (!raw) {
+      return res.status(500).json({ error: 'Empty response from AI. Please try again.' });
+    }
 
     const questions = JSON.parse(raw);
 
@@ -187,23 +196,23 @@ app.post('/api/generate-questions', quizLimiter, async (req, res) => {
       q: q.q || `Question ${i + 1}`,
       chapter: q.chapter || 'General',
       type: q.type || 'standard',
-      options: Array.isArray(q.options) && q.options.length === 4
-        ? q.options
-        : ['A) Option A', 'B) Option B', 'C) Option C', 'D) Option D'],
-      answer: typeof q.answer === 'number' && q.answer >= 0 && q.answer <= 3 ? q.answer : 0,
+      options:
+        Array.isArray(q.options) && q.options.length === 4
+          ? q.options
+          : ['A) Option A', 'B) Option B', 'C) Option C', 'D) Option D'],
+      answer:
+        typeof q.answer === 'number' && q.answer >= 0 && q.answer <= 3
+          ? q.answer
+          : 0,
       hint: q.hint || 'Revisit the relevant NCERT chapter for this topic.',
-      explanation: q.explanation || 'Refer to NCERT for the detailed explanation.',
+      explanation:
+        q.explanation || 'Refer to NCERT for the detailed explanation.',
       confidence: q.confidence === 'medium' ? 'medium' : 'high',
     }));
 
     res.json({ questions: validated });
   } catch (err) {
     console.error('Question generation error:', err.message);
-
-    if (err.message?.includes('invalid_api_key') || err.message?.includes('authentication')) {
-      return res.status(500).json({ error: 'API key not configured. Check your .env file.' });
-    }
-
     res.status(500).json({
       error: 'Failed to generate questions. Please try again.',
     });
