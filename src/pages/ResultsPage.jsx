@@ -165,6 +165,14 @@ export default function ResultsPage({ questions, answers, confirmed, onRestart }
                   {q.chapter}
                 </span>
                 <QuestionTypeBadge type={q.type} />
+                {q.confidence === 'medium' && (
+                  <span style={{
+                    padding: '2px 8px', borderRadius: 10, fontSize: 10,
+                    fontWeight: 700, background: '#fef3c7', color: '#b45309',
+                  }}>
+                    VERIFY
+                  </span>
+                )}
               </div>
               <span style={{ fontSize: 12, fontWeight: 700 }}>
                 {wasSkipped ? '⏭ Skipped' : isCorrectQ ? '✅ Correct' : '❌ Wrong'}
@@ -191,6 +199,21 @@ export default function ResultsPage({ questions, answers, confirmed, onRestart }
           </div>
         );
       })}
+
+      {/* ── Disclaimer ── */}
+      <div style={{
+        background: '#fef9f3', borderRadius: 12, padding: '12px 16px',
+        marginTop: 20, border: '1px solid #ecddc8', fontSize: 12,
+        color: '#8b7355', lineHeight: 1.6, textAlign: 'center',
+      }}>
+        Questions are AI-generated based on NCERT content. Questions marked with
+        <span style={{
+          padding: '1px 6px', borderRadius: 6, background: '#fef3c7',
+          color: '#b45309', fontWeight: 700, fontSize: 10, margin: '0 4px',
+        }}>VERIFY</span>
+        have lower confidence — cross-check with your NCERT textbook.
+        Always treat your textbook as the final authority.
+      </div>
 
       {/* ── Actions ── */}
       <div style={{ textAlign: 'center', marginTop: 28, paddingBottom: 40 }}>

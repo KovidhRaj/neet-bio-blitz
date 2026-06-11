@@ -148,6 +148,15 @@ export default function QuizPage({ chapters, numQuestions, onFinish, onShowResul
           📖 {q.chapter}
         </span>
         <QuestionTypeBadge type={q.type} />
+        {q.confidence === 'medium' && (
+          <span style={{
+            padding: '3px 10px', borderRadius: 12, fontSize: 11,
+            fontWeight: 700, background: '#fef3c7', color: '#b45309',
+            letterSpacing: 0.3,
+          }}>
+            ⚠ VERIFY IN NCERT
+          </span>
+        )}
       </div>
 
       {/* ── Question card ── */}
