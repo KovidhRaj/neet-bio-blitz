@@ -17,35 +17,26 @@ export default function ChapterSelectPage({ onStartQuiz }) {
     const all = CHAPTERS[cls];
     const allSelected = all.every((c) => selected.includes(c));
     setSelected((prev) =>
-      allSelected
-        ? prev.filter((c) => !all.includes(c))
-        : [...new Set([...prev, ...all])]
+      allSelected ? prev.filter((c) => !all.includes(c)) : [...new Set([...prev, ...all])]
     );
   };
 
   return (
-    <div style={{ padding: '24px 16px', maxWidth: 660, margin: '0 auto' }}>
-      {/* Sally intro */}
-      <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginBottom: 24 }}>
-        <div style={{ minWidth: 44, flexShrink: 0 }}>
-          <SallyBunny size={44} expression="happy" />
-        </div>
-        <SpeechBubble direction="left">
-          Pick your battleground, Doc! 🎯 Mix Class 11 and 12 chapters.
-          I'll generate fresh NEET-style MCQs each time — no two quizzes alike.
+    <div className="page-container">
+      <div className="chat-row" style={{ marginBottom: 20 }}>
+        <div className="chat-avatar"><SallyBunny size={40} expression="happy" /></div>
+        <SpeechBubble>
+          Pick your battleground, Doc! 🎯 Mix Class 11 and 12.
+          Fresh NEET-style MCQs each time — no two quizzes alike.
         </SpeechBubble>
       </div>
 
-      {/* Chapter lists */}
       {Object.entries(CHAPTERS).map(([cls, chapters]) => {
         const allSel = chapters.every((c) => selected.includes(c));
         return (
-          <div key={cls} style={{ marginBottom: 22 }}>
-            <div style={{
-              display: 'flex', justifyContent: 'space-between',
-              alignItems: 'center', marginBottom: 10,
-            }}>
-              <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--blue-700)' }}>{cls}</h3>
+          <div key={cls} className="chapter-section">
+            <div className="chapter-header">
+              <h3 style={{ fontSize: 15, fontWeight: 800, color: 'var(--blue-700)' }}>{cls}</h3>
               <button
                 onClick={() => selectAll(cls)}
                 style={{
@@ -53,12 +44,13 @@ export default function ChapterSelectPage({ onStartQuiz }) {
                   background: allSel ? 'var(--blue-500)' : 'var(--blue-50)',
                   color: allSel ? '#fff' : 'var(--blue-500)',
                   border: '1.5px solid var(--blue-500)', fontWeight: 600,
+                  minHeight: 32,
                 }}
               >
                 {allSel ? 'Deselect All' : 'Select All'}
               </button>
             </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <div className="chapter-grid">
               {chapters.map((ch, i) => (
                 <button
                   key={ch}
@@ -73,42 +65,32 @@ export default function ChapterSelectPage({ onStartQuiz }) {
         );
       })}
 
-      {/* Question count */}
-      <div style={{
-        background: 'var(--brown-50)', borderRadius: 'var(--radius-md)',
-        padding: '16px 20px', display: 'flex', alignItems: 'center',
-        gap: 16, marginBottom: 24, flexWrap: 'wrap',
-        border: '1.5px solid #ecddc8',
-      }}>
+      <div className="count-picker">
         <div style={{ minWidth: 36, flexShrink: 0 }}>
-          <KokoBunny size={40} expression="happy" />
+          <KokoBunny size={38} expression="happy" />
         </div>
         <div style={{ flex: 1 }}>
-          <div style={{
-            fontSize: 14, fontWeight: 700, color: 'var(--brown-600)', marginBottom: 8,
-          }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--brown-600)', marginBottom: 8 }}>
             How many questions, Doc?
           </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <div className="count-options">
             {[5, 10, 15, 20, 25].map((n) => (
               <button
                 key={n}
                 onClick={() => setNumQ(n)}
                 style={{
-                  padding: '7px 18px', borderRadius: 20, fontSize: 14, fontWeight: 700,
+                  padding: '7px 16px', borderRadius: 20, fontSize: 14, fontWeight: 700,
                   background: numQ === n ? 'var(--brown-400)' : '#fff',
                   color: numQ === n ? '#fff' : 'var(--brown-600)',
                   border: `1.5px solid ${numQ === n ? 'var(--brown-400)' : '#d4c4a8'}`,
+                  minHeight: 40,
                 }}
-              >
-                {n}
-              </button>
+              >{n}</button>
             ))}
           </div>
         </div>
       </div>
 
-      {/* Start button */}
       <div style={{ textAlign: 'center' }}>
         <button
           disabled={selected.length === 0}
@@ -117,11 +99,11 @@ export default function ChapterSelectPage({ onStartQuiz }) {
         >
           {selected.length === 0
             ? 'Select chapters to start'
-            : `Start Quiz — ${selected.length} chapter${selected.length !== 1 ? 's' : ''}, ${numQ} Qs`}
+            : `Start Quiz — ${selected.length} ch, ${numQ} Qs`}
         </button>
         {selected.length > 0 && (
-          <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 10 }}>
-            Questions generated fresh by AI each time
+          <p style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 10 }}>
+            AI-generated fresh each time
           </p>
         )}
       </div>
